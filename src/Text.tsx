@@ -305,7 +305,31 @@ export function RegexTester() {
           title={result ? mode + " · " + result.matches.length : mode}
           value={output}
           placeholder={result ? "No output" : "Enter a pattern to begin"}
-        />
+        >
+          {mode === "Matches" && result?.matches.length ? (
+            <div className="match-report">
+              <pre>
+                {result.matches.map((match, i) => (
+                  <span key={i}>
+                    {input.slice(
+                      i
+                        ? result.matches[i - 1].index +
+                            result.matches[i - 1].value.length
+                        : 0,
+                      match.index,
+                    )}
+                    <mark>{match.value || "│"}</mark>
+                  </span>
+                ))}
+                {input.slice(
+                  result.matches.at(-1)!.index +
+                    result.matches.at(-1)!.value.length,
+                )}
+              </pre>
+              <pre>{output}</pre>
+            </div>
+          ) : null}
+        </Panel>
       </div>
       <div className="actions">
         <button

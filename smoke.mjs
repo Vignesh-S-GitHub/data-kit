@@ -60,6 +60,7 @@ try {
   await p.getByPlaceholder("Enter a JavaScript regex").fill("[0-9]+");
   await p.getByLabel("Test text", { exact: true }).fill("test 123");
   await p.getByText("Matches · 1", { exact: true }).waitFor();
+  await p.locator("mark").filter({ hasText: "123" }).waitFor();
   await p.getByText("SQL Formatter", { exact: true }).first().click();
   await p.waitForSelector("pre .keyword");
   await p.reload();

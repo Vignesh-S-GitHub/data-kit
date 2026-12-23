@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, useRef, type ReactNode } from "react";
 import { Eraser, Copy, Clipboard, Check, Download } from "lucide-react";
 import Prism from "prismjs";
 import "prismjs/components/prism-sql";
@@ -27,6 +27,8 @@ export function Panel({
   language?: "sql" | "json";
 }) {
   const [note, set] = useState("");
+  const gutter = useRef<HTMLDivElement>(null);
+  const numbered = language && !children && value.length < 50000;
   async function clipboard(paste = false) {
     try {
       if (paste && onChange) onChange(await navigator.clipboard.readText());
@@ -75,29 +77,46 @@ export function Panel({
           </button>
         )}
       </header>
-      {children ??
-        (!onChange && language && value && value.length < 50000 ? (
-          <pre>
-            {Prism.tokenize(value, Prism.languages[language]).map((t, i) =>
-              typeof t === "string" ? (
-                t
-              ) : (
-                <span key={i} className={"token " + t.type}>
-                  {plain(t.content)}
-                </span>
-              ),
-            )}
-          </pre>
-        ) : (
-          <textarea
-            spellCheck={false}
-            aria-label={title}
-            readOnly={!onChange}
-            value={value}
-            onChange={(e) => onChange?.(e.target.value)}
-            placeholder={placeholder}
-          />
-        ))}
+      <div
+        className={numbered ? "editor numbered" : "editor"}
+        onScrollCapture={(e) => {
+          if (gutter.current && e.target !== gutter.current)
+            gutter.current.scrollTop = (e.target as HTMLElement).scrollTop;
+        }}
+      >
+        {numbered && (
+          <div aria-hidden="true" className="gutter" ref={gutter}>
+            {value
+              .split("\n")
+              .map((_, i) => i + 1)
+              .join("\n")}
+          </div>
+        )}
+        {children ??
+          (!onChange && language && value && value.length < 50000 ? (
+            <pre>
+              {Prism.tokenize(value, Prism.languages[language]).map((t, i) =>
+                typeof t === "string" ? (
+                  t
+                ) : (
+                  <span key={i} className={"token " + t.type}>
+                    {plain(t.content)}
+                  </span>
+                ),
+              )}
+            </pre>
+          ) : (
+            <textarea
+              wrap={numbered ? "off" : "soft"}
+              spellCheck={false}
+              aria-label={title}
+              readOnly={!onChange}
+              value={value}
+              onChange={(e) => onChange?.(e.target.value)}
+              placeholder={placeholder}
+            />
+          ))}
+      </div>
     </section>
   );
 }

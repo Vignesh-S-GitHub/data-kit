@@ -471,7 +471,7 @@ aside + main .tabs {
   color: var(--accent);
 }
 .panel textarea,
-.panel > pre {
+.editor > pre {
   border: 0;
   background: var(--bg);
   padding: 18px;
@@ -599,7 +599,7 @@ dialog header {
     font-size: 24px;
   }
   .panel textarea,
-  .panel > pre {
+  .editor > pre {
     min-height: 205px;
     font-size: 15px;
   }
@@ -679,5 +679,68 @@ dialog header {
   }
   .panel header button {
     padding: 6px;
+  }
+}
+
+.editor {
+  display: contents;
+}
+.numbered {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.numbered textarea,
+.numbered > pre {
+  overflow: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  min-width: 0;
+  padding-left: 10px;
+  height: clamp(320px, 50vh, 750px);
+}
+.gutter {
+  white-space: pre;
+  overflow: hidden;
+  user-select: none;
+  font:
+    16px/1.65 Consolas,
+    monospace;
+  color: var(--muted);
+  text-align: right;
+  padding: 18px 10px;
+  width: 6ch;
+  flex: none;
+  border-right: 1px solid var(--line);
+  height: clamp(320px, 50vh, 750px);
+}
+.match-report {
+  overflow: auto;
+  max-height: 55vh;
+}
+.match-report pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  margin: 0;
+  font:
+    16px/1.65 Consolas,
+    monospace;
+}
+.match-report pre + pre {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+mark {
+  color: var(--contrast);
+  background: var(--accent);
+}
+@media (max-width: 760px) {
+  .gutter,
+  .numbered textarea,
+  .numbered > pre {
+    height: 220px;
+    font-size: 15px;
   }
 }
