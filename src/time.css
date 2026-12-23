@@ -1,0 +1,73 @@
+.time-body {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: clamp(12px, 2vw, 24px);
+  min-width: 0;
+  overflow: auto;
+  flex: 1;
+}
+.time-body label,
+.time-value {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 13px;
+}
+.time-body :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  font-size: 14px;
+  padding: 10px 12px;
+  height: auto;
+}
+.time-body small {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.time-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 12px;
+}
+.time-value code,
+.time-body input.time-cron {
+  color: var(--text);
+  font:
+    500 15px/1.5 Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.time-value {
+  gap: 3px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.time-body .time-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+.time-table :is(th, td) {
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+  white-space: normal;
+}
+.time-table th {
+  color: var(--muted);
+  font-size: 13px;
+}
+.time-table td {
+  font:
+    14px/1.55 Consolas,
+    monospace;
+}
+.time-table tbody tr:hover {
+  background: var(--soft);
+}

@@ -1,0 +1,78 @@
+import { preview } from "vite";
+const server = await preview({
+  preview: { host: "127.0.0.1", port: 4187, strictPort: true },
+});
+import { chromium } from "playwright";
+let browser = await chromium.launch({ channel: "chrome" });
+try {
+  let p = await browser.newPage({
+    viewport: { width: 1360, height: 900 },
+    deviceScaleFactor: 0.65,
+  });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.setDefaultTimeout(12000);
+  await p.goto(process.argv[2] || "http://127.0.0.1:4187/data-kit/");
+  await p.waitForSelector(".tile");
+  await p.evaluate(() => document.fonts.ready);
+  const shot = (name) =>
+    p.screenshot({ path: ".check" + name + ".png", fullPage: true });
+  await shot("home");
+  await p.getByTitle("Dark").first().click();
+  await p.locator(".tile").nth(1).locator("button").first().click();
+  await p.getByText("Sample", { exact: true }).click();
+  await p.getByText("Format SQL", { exact: true }).click();
+  await p.waitForSelector("pre .keyword");
+  await shot("sql");
+  await p.getByTitle("Light").first().click();
+  for (let w of [390, 1280]) {
+    await p.setViewportSize({ width: w, height: 850 });
+    for (let id of [
+      "compare",
+      "sql",
+      "json",
+      "regex",
+      "transform",
+      "schema",
+      "in",
+      "convert",
+      "time",
+      "cron",
+    ]) {
+      await p.evaluate((n) => (location.hash = n), id);
+      await p.waitForSelector(".workspace:not([hidden]) .panel");
+      if (
+        await p.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        )
+      )
+        throw Error("Overflow in " + id + " at " + w);
+      if (
+        (w === 390 && id === "compare") ||
+        (w === 1280 && ["time", "cron"].includes(id))
+      )
+        await shot(id);
+    }
+  }
+  await p.keyboard.press("Control+k");
+  await p.locator("dialog input").fill("regex");
+  await p.keyboard.press("Enter");
+  await p.getByPlaceholder("Enter a JavaScript regex").fill("[0-9]+");
+  await p.getByLabel("Test text", { exact: true }).fill("test 123");
+  await p.getByText("Matches · 1", { exact: true }).waitFor();
+  await p.getByText("SQL Formatter", { exact: true }).first().click();
+  await p.waitForSelector("pre .keyword");
+  await p.reload();
+  await p.waitForSelector(".panel");
+  if ((await p.getByLabel("SQL input", { exact: true }).inputValue()) !== "")
+    throw Error("Unexpected draft storage");
+  if ((await p.locator("html").getAttribute("data-theme")) !== "Light")
+    throw Error("Theme reset");
+  if (errors.length) throw Error(errors.join(" "));
+  console.log(
+    "All tools loaded at both widths. SQL, regex, tabs and persistence passed.",
+  );
+} finally {
+  await browser.close();
+  await server.close();
+}
