@@ -71,3 +71,41 @@
 .time-table tbody tr:hover {
   background: var(--soft);
 }
+.time-body input.quick-input {
+  font:
+    600 18px/1.4 Consolas,
+    monospace;
+}
+.quick-result {
+  background: var(--soft);
+  color: var(--accent);
+  border-radius: 12px;
+  padding: clamp(16px, 2vw, 30px);
+  display: grid;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.quick-result strong {
+  font-size: clamp(30px, 4vw, 54px);
+  letter-spacing: -0.04em;
+}
+.quick-result b {
+  padding-top: 10px;
+  font-size: 18px;
+  color: var(--text);
+}
+@media (max-width: 760px) {
+  .time-body:has(.quick-input) {
+    gap: 10px;
+  }
+  .time-body:has(.quick-input) small {
+    display: none;
+  }
+  .time-body:has(.quick-result) {
+    gap: 10px;
+  }
+  .quick-result {
+    gap: 3px;
+  }
+}

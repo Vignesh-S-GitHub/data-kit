@@ -40,7 +40,26 @@ try {
       "cron",
     ]) {
       await p.evaluate((n) => (location.hash = n), id);
-      await p.waitForSelector(".workspace:not([hidden]) .panel");
+      await p.waitForSelector(".workspace:not([hidden]) .panel:visible");
+      if (id === "time") {
+        const input = p.getByLabel("Time or pipeline timestamp");
+        await input.fill("14:30");
+        await p.locator(".quick-result strong").getByText("20:00").waitFor();
+        await input.fill("2026-12-31T20:15:00.1234567Z");
+        await p
+          .locator(".quick-result")
+          .filter({ hasText: "01:45:00.123" })
+          .filter({ hasText: "Next day" })
+          .waitFor();
+        await p.getByRole("button", { name: "Swap zones" }).click();
+        await p
+          .locator(".quick-result strong")
+          .getByText("20:15:00.123")
+          .waitFor();
+        await p.getByRole("button", { name: "Swap zones" }).click();
+        await input.fill("20:15");
+        if (w === 390) await shot("mobiletime");
+      }
       if (
         await p.evaluate(
           () => document.documentElement.scrollWidth > innerWidth,

@@ -1,7 +1,8 @@
 import { useState, useMemo } from "react";
 import { DateTime as DT } from "luxon";
 import { Panel } from "./ui";
-import { IST, calculate, parseTime, schedule } from "./timeTools";
+import { IST, calculate, parseTime, schedule, pipelineTime } from "./timeTools";
+import { ArrowLeftRight } from "lucide-react";
 import "./time.css";
 
 const zones = [
@@ -15,12 +16,20 @@ const zones = [
 const local = (d: DT) => d.toFormat("yyyy-MM-dd'T'HH:mm:ss.SSS");
 const display = (d: DT) => d.toFormat("yyyy-MM-dd HH:mm:ss.SSS ZZ");
 
-function Zone({ zone, change }: { zone: string; change: (z: string) => void }) {
+function Zone({
+  zone,
+  change,
+  label = "Time zone",
+}: {
+  zone: string;
+  change: (z: string) => void;
+  label?: string;
+}) {
   return (
     <label>
-      Time zone
+      {label}
       <select value={zone} onChange={(e) => change(e.target.value)}>
-        {zones.map((z) => (
+        {(zones.includes(zone) ? zones : [zone, ...zones]).map((z) => (
           <option key={z} value={z}>
             {z === IST ? "IST · India" : z.replaceAll("_", " ")}
           </option>
@@ -43,8 +52,147 @@ function rows(d: DT, zone: string) {
   return list;
 }
 
+const clock = (d: DT) =>
+  d.toFormat(d.millisecond ? "HH:mm:ss.SSS" : d.second ? "HH:mm:ss" : "HH:mm");
+function QuickTime() {
+  const [from, setFrom] = useState("UTC");
+  const [to, setTo] = useState(IST);
+  const [day, setDay] = useState(() => DT.utc().toISODate()!);
+  const [raw, setRaw] = useState(() => DT.utc().toFormat("HH:mm"));
+  let parsed: ReturnType<typeof pipelineTime> | undefined;
+  let error = "";
+  try {
+    parsed = pipelineTime(raw, day, from);
+  } catch (e) {
+    error = (e as Error).message;
+  }
+  const start = parsed?.instant;
+  const target = start?.setZone(to);
+  const difference =
+    start && target
+      ? Math.round(
+          target
+            .startOf("day")
+            .toUTC(0, { keepLocalTime: true })
+            .diff(
+              start.startOf("day").toUTC(0, { keepLocalTime: true }),
+              "days",
+            ).days,
+        )
+      : 0;
+  const label = to === IST ? "IST" : to.replaceAll("_", " ");
+  function fill(d: DT) {
+    setRaw(clock(d));
+    setDay(d.toISODate()!);
+  }
+  return (
+    <div className="panes">
+      <Panel title="From" value={raw} onChange={setRaw}>
+        <div className="time-body">
+          <label>
+            Time or pipeline timestamp
+            <input
+              className="quick-input"
+              value={raw}
+              placeholder="14:30 or 2:30 PM"
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setRaw(e.target.value)}
+              spellCheck={false}
+            />
+          </label>
+          {parsed?.fixedZone ? (
+            <div className="time-value">
+              Time zone from timestamp<strong>{start?.zoneName}</strong>
+            </div>
+          ) : (
+            <Zone zone={from} change={setFrom} label="From time zone" />
+          )}
+          {parsed?.fixedDate ? (
+            <div className="time-value">
+              Date from timestamp
+              <strong>{start?.toFormat("ccc, dd LLL yyyy")}</strong>
+            </div>
+          ) : (
+            <label>
+              Date
+              <input
+                type="date"
+                value={day}
+                onChange={(e) => setDay(e.target.value)}
+              />
+            </label>
+          )}
+          <div className="actions">
+            <button onClick={() => fill(DT.now().setZone(from))}>Now</button>
+            <button
+              disabled={!target}
+              onClick={() => {
+                if (target && start) {
+                  setTo(start.zoneName || "UTC");
+                  setFrom(to);
+                  fill(target);
+                }
+              }}
+            >
+              <ArrowLeftRight />
+              Swap zones
+            </button>
+          </div>
+          <small>
+            Paste an Azure pipeline timestamp such as 2026-12-31T20:15:00Z. The
+            Z means UTC.
+          </small>
+        </div>
+      </Panel>
+      <Panel
+        title="To"
+        value={
+          target
+            ? target.toFormat("yyyy-MM-dd ") +
+              clock(target) +
+              " " +
+              label +
+              " (" +
+              target.toFormat("ZZ") +
+              ")"
+            : ""
+        }
+      >
+        <div className="time-body">
+          <Zone zone={to} change={setTo} label="To time zone" />
+          <div aria-live="polite">
+            {target && start ? (
+              <div className="quick-result">
+                <span>
+                  {label} · UTC{target.toFormat("ZZ")}
+                </span>
+                <strong>{clock(target)}</strong>
+                <span>{target.toFormat("h:mm:ss a")}</span>
+                <b>{target.toFormat("ccc, dd LLL yyyy")}</b>
+                <span>
+                  {difference === 0
+                    ? "Same day"
+                    : difference === 1
+                      ? "Next day"
+                      : difference === -1
+                        ? "Previous day"
+                        : difference + " days"}
+                </span>
+              </div>
+            ) : (
+              <p className={raw ? "error" : ""}>
+                {raw ? error : "Enter a time to see the conversion."}
+              </p>
+            )}
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
 export function DateTime() {
-  const [mode, setMode] = useState("Convert");
+  const [mode, setMode] = useState("Quick time");
   const [zone, setZone] = useState("UTC");
   const [unit, setUnit] = useState("seconds");
   const [date, setDate] = useState(() => local(DT.utc()));
@@ -99,141 +247,150 @@ export function DateTime() {
   return (
     <>
       <div className="toolbar">
-        {["Convert", "Unix epoch", "Difference", "Add / subtract"].map(
-          (item) => (
-            <button
-              key={item}
-              aria-pressed={mode === item}
-              className={mode === item ? "primary" : ""}
-              onClick={() => setMode(item)}
-            >
-              {item}
-            </button>
-          ),
-        )}
+        {[
+          "Quick time",
+          "Convert",
+          "Unix epoch",
+          "Difference",
+          "Add / subtract",
+        ].map((item) => (
+          <button
+            key={item}
+            aria-pressed={mode === item}
+            className={mode === item ? "primary" : ""}
+            onClick={() => setMode(item)}
+          >
+            {item}
+          </button>
+        ))}
       </div>
-      <div className="panes">
-        <Panel
-          title={unix ? "Unix timestamp" : "Date and time"}
-          value={unix ? epoch : date}
-        >
-          <div className="time-body">
-            <Zone zone={zone} change={setZone} />
-            {unix ? (
-              <>
+      <div hidden={mode !== "Quick time"}>
+        <QuickTime />
+      </div>
+      {mode !== "Quick time" && (
+        <div className="panes">
+          <Panel
+            title={unix ? "Unix timestamp" : "Date and time"}
+            value={unix ? epoch : date}
+          >
+            <div className="time-body">
+              <Zone zone={zone} change={setZone} />
+              {unix ? (
+                <>
+                  <label>
+                    Unit
+                    <select
+                      value={unit}
+                      onChange={(e) => setUnit(e.target.value)}
+                    >
+                      <option>seconds</option>
+                      <option>milliseconds</option>
+                    </select>
+                  </label>
+                  <label>
+                    Unix timestamp
+                    <input
+                      value={epoch}
+                      onChange={(e) => setEpoch(e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : (
                 <label>
-                  Unit
-                  <select
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value)}
-                  >
-                    <option>seconds</option>
-                    <option>milliseconds</option>
-                  </select>
-                </label>
-                <label>
-                  Unix timestamp
+                  {diff ? "Start" : "Local date and time"}
                   <input
-                    value={epoch}
-                    onChange={(e) => setEpoch(e.target.value)}
+                    type="datetime-local"
+                    step="0.001"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
                   />
                 </label>
-              </>
-            ) : (
-              <label>
-                {diff ? "Start" : "Local date and time"}
-                <input
-                  type="datetime-local"
-                  step="0.001"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </label>
-            )}
-            {diff && (
-              <label>
-                End
-                <input
-                  type="datetime-local"
-                  step="0.001"
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                />
-              </label>
-            )}
-            {shift && (
-              <div className="time-fields">
+              )}
+              {diff && (
                 <label>
-                  Operation
-                  <select
-                    value={sign}
-                    onChange={(e) => setSign(e.target.value)}
-                  >
-                    <option>Add</option>
-                    <option>Subtract</option>
-                  </select>
-                </label>
-                <label>
-                  Amount
+                  End
                   <input
-                    type="number"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    type="datetime-local"
+                    step="0.001"
+                    value={end}
+                    onChange={(e) => setEnd(e.target.value)}
                   />
                 </label>
-                <label>
-                  Unit
-                  <select
-                    value={span}
-                    onChange={(e) => setSpan(e.target.value)}
-                  >
-                    {[
-                      "years",
-                      "months",
-                      "weeks",
-                      "days",
-                      "hours",
-                      "minutes",
-                      "seconds",
-                      "milliseconds",
-                    ].map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            )}
-            <div className="actions">
-              <button onClick={now}>
-                {diff ? "Start now" : "Use current time"}
-              </button>
-              {!unix && (
-                <button onClick={() => setZone(zone === "UTC" ? IST : "UTC")}>
-                  Use {zone === "UTC" ? "IST" : "UTC"}
+              )}
+              {shift && (
+                <div className="time-fields">
+                  <label>
+                    Operation
+                    <select
+                      value={sign}
+                      onChange={(e) => setSign(e.target.value)}
+                    >
+                      <option>Add</option>
+                      <option>Subtract</option>
+                    </select>
+                  </label>
+                  <label>
+                    Amount
+                    <input
+                      type="number"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Unit
+                    <select
+                      value={span}
+                      onChange={(e) => setSpan(e.target.value)}
+                    >
+                      {[
+                        "years",
+                        "months",
+                        "weeks",
+                        "days",
+                        "hours",
+                        "minutes",
+                        "seconds",
+                        "milliseconds",
+                      ].map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+              <div className="actions">
+                <button onClick={now}>
+                  {diff ? "Start now" : "Use current time"}
                 </button>
+                {!unix && (
+                  <button onClick={() => setZone(zone === "UTC" ? IST : "UTC")}>
+                    Use {zone === "UTC" ? "IST" : "UTC"}
+                  </button>
+                )}
+              </div>
+              {error && (
+                <div className="error" role="alert">
+                  {error}
+                </div>
               )}
             </div>
-            {error && (
-              <div className="error" role="alert">
-                {error}
-              </div>
-            )}
-          </div>
-        </Panel>
-        <Panel
-          title={diff ? "Duration" : shift ? "Result" : "Converted time"}
-          value={output.map((row) => row.join("\t")).join("\n")}
-        >
-          <div className="time-body">
-            {output.map(([k, v]) => (
-              <div key={k} className="time-value">
-                <small>{k}</small>
-                <code>{v}</code>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      </div>
+          </Panel>
+          <Panel
+            title={diff ? "Duration" : shift ? "Result" : "Converted time"}
+            value={output.map((row) => row.join("\t")).join("\n")}
+          >
+            <div className="time-body">
+              {output.map(([k, v]) => (
+                <div key={k} className="time-value">
+                  <small>{k}</small>
+                  <code>{v}</code>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </div>
+      )}
     </>
   );
 }

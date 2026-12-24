@@ -1,5 +1,19 @@
 import { expect, test } from "vitest";
-import { parseTime, calculate, schedule, IST } from "./timeTools";
+import { parseTime, calculate, schedule, IST, pipelineTime } from "./timeTools";
+
+test("quick UTC clock accepts AM/PM and explicit zones", () => {
+  const india = (time: string) =>
+    pipelineTime(time, "2026-12-31", "UTC")
+      .instant.setZone(IST)
+      .toFormat("yyyy-MM-dd HH:mm:ss.SSS");
+  expect(india("9:15")).toBe("2026-12-31 14:45:00.000");
+  expect(india("6:30 PM UTC")).toBe("2027-01-01 00:00:00.000");
+  expect(india("12:15 am IST")).toBe("2026-12-31 00:15:00.000");
+  expect(india("2026-01-01T23:45:01.1234567Z")).toBe("2026-01-02 05:15:01.123");
+  expect(india("2026-01-01T14:15:01+05:30")).toBe("2026-01-01 14:15:01.000");
+  expect(() => india("24:01")).toThrow();
+  expect(() => india("13:15 pm")).toThrow();
+});
 
 test("India conversion rolls into next year and back", () => {
   const d = parseTime("2026-12-31T20:00", "UTC");

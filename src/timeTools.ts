@@ -3,6 +3,47 @@ import { DateTime } from "luxon";
 
 export const IST = "Asia/Kolkata";
 
+// Bare clock times use the selected date. Explicit log offsets take precedence.
+export function pipelineTime(raw: string, day: string, zone: string) {
+  const match = raw
+    .trim()
+    .match(
+      /^(?:(\d{4}-\d\d-\d\d)[T ])?(\d{1,2}):(\d\d)(?::(\d\d)(?:\.(\d{1,9}))?)?\s*(am|pm)?\s*(Z|UTC|IST|[+-](?:0\d|1\d|2[0-3]):?[0-5]\d)?$/i,
+    );
+  if (!match)
+    throw Error("Enter a time like 14:30, 2:30 PM or a full ISO timestamp.");
+  const [, date, h, m, s = "00", fraction = "", period, suffix] = match;
+  let hour = Number(h);
+  if (period) {
+    if (hour < 1 || hour > 12) throw Error("Use hours 1 to 12 with AM or PM.");
+    hour = (hour % 12) + (period.toLowerCase() === "pm" ? 12 : 0);
+  }
+  const iso =
+    (date || day) +
+    "T" +
+    String(hour).padStart(2, "0") +
+    ":" +
+    m +
+    ":" +
+    s +
+    "." +
+    fraction.padEnd(3, "0").slice(0, 3);
+  const tag = suffix?.toUpperCase();
+  const source =
+    tag === "IST"
+      ? IST
+      : tag === "UTC" || tag === "Z"
+        ? "UTC"
+        : tag
+          ? "UTC" + tag
+          : zone;
+  return {
+    instant: parseTime(iso, source),
+    fixedDate: !!date,
+    fixedZone: !!suffix,
+  };
+}
+
 export function parseTime(text: string, zone: string) {
   const input = text.trim();
   if (zone === "seconds" || zone === "milliseconds") {
