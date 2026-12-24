@@ -117,6 +117,21 @@ export function Panel({
             />
           ))}
       </div>
+      {!children && (
+        <div className="editor-stats">
+          {value ? (
+            <>
+              {(value.match(/\n/g)?.length ?? 0) + 1}{" "}
+              {value.includes("\n") ? "lines" : "line"} ·{" "}
+              {new Blob([value]).size.toLocaleString()} bytes
+            </>
+          ) : onChange ? (
+            "Ready for input"
+          ) : (
+            "Waiting for input"
+          )}
+        </div>
+      )}
     </section>
   );
 }

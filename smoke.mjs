@@ -17,7 +17,33 @@ try {
   await p.evaluate(() => document.fonts.ready);
   const shot = (name) =>
     p.screenshot({ path: ".check" + name + ".png", fullPage: true });
+  const clock = p.locator(".clocks time").first();
+  const time = await clock.textContent();
+  await p.waitForFunction(
+    (prev) => document.querySelector(".clocks time").textContent !== prev,
+    time,
+  );
   await shot("home");
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.setViewportSize({ width: 390, height: 850 });
+  await p.getByTitle("Favorite Regex Tester").click();
+  await p.locator(".filters button").nth(1).filter({ hasText: "3" }).waitFor();
+  await p.getByTitle("Unfavorite Regex Tester").click();
+  if (
+    await p.evaluate(
+      () =>
+        document.getAnimations().length ||
+        document.documentElement.scrollWidth > innerWidth,
+    )
+  )
+    throw Error("Unexpected mobile motion or overflow");
+  await shot("mobilehome");
+  await p.locator(".clocks").click();
+  await p.locator(".quick-result").waitFor();
+  await p.locator(".tabs").getByText("Toolbox").click();
+  await p.waitForSelector(".tile");
+  await p.setViewportSize({ width: 1360, height: 900 });
+  await p.emulateMedia({ reducedMotion: "no-preference" });
   await p.getByTitle("Dark").first().click();
   await p.locator(".tile").nth(1).locator("button").first().click();
   await p.getByText("Sample", { exact: true }).click();

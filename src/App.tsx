@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import "./motion.css";
 const text = () => import("./Text"),
   data = () => import("./Data"),
   time = () => import("./Time");
@@ -155,22 +156,36 @@ function usePref(key: string, initial: string[]) {
   }, [state, key]);
   return [state, set] as const;
 }
+const clocks = ["UTC", "Asia/Kolkata"].map(
+  (timeZone) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone, timeStyle: "medium" }),
+);
 function Clocks() {
   const [now, set] = useState(new Date());
   useEffect(() => {
-    const timer = setInterval(() => set(new Date()), 1000);
+    const timer = setInterval(() => {
+      if (!document.hidden) set(new Date());
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
   return (
-    <footer>
-      <span>Local processing · Your data stays on this device</span>
-      {["UTC", "Asia/Kolkata"].map((zone) => (
-        <div key={zone}>
-          <b>{zone === "UTC" ? "UTC" : "IST"}</b>{" "}
-          {now.toLocaleTimeString("en-GB", { timeZone: zone })}
-        </div>
-      ))}
-    </footer>
+    <a className="clocks" href="#time" title="Open Quick time">
+      {clocks.map((clock, i) => {
+        const value = clock.format(now);
+        const Icon =
+          +value.slice(0, 2) >= 6 && +value.slice(0, 2) < 18 ? Sun : Moon;
+        return (
+          <span key={i}>
+            <Icon />
+            {i ? "IST" : "UTC"}{" "}
+            <time>
+              {value.slice(0, 6)}
+              <b key={value}>{value.slice(6)}</b>
+            </time>
+          </span>
+        );
+      })}
+    </a>
   );
 }
 function Brand() {
@@ -301,6 +316,7 @@ function App() {
           matches.filter((t) => t.id === n),
         );
   function search(home = false) {
+    const count = (home ? visible : matches).length;
     return (
       <label className="search">
         <Search />
@@ -317,7 +333,13 @@ function App() {
             if (e.key === "Enter" && first) go(first.id);
           }}
         />
-        <kbd>Ctrl K</kbd>
+        {query ? (
+          <small className="match-count" role="status">
+            {count} {count === 1 ? "tool" : "tools"}
+          </small>
+        ) : (
+          <kbd>Ctrl K</kbd>
+        )}
       </label>
     );
   }
@@ -416,7 +438,10 @@ function App() {
         {!current ? (
           <div className="home">
             <div className="heading">
-              <h1>Toolbox</h1>
+              <div className="home-title">
+                <h1>Toolbox</h1>
+                <Clocks />
+              </div>
               <div className="filters">
                 {["All tools", "Favorites", "Recent"].map((f) => (
                   <button
@@ -424,7 +449,14 @@ function App() {
                     aria-pressed={filter === f}
                     onClick={() => setFilter(f)}
                   >
-                    {f}
+                    {f}{" "}
+                    <span className="filter-count" aria-hidden="true">
+                      {f === "Favorites"
+                        ? fav.length
+                        : f === "Recent"
+                          ? recent.length
+                          : tools.length}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -463,7 +495,9 @@ function App() {
                 </button>
               </p>
             )}
-            <Clocks />
+            <footer>
+              <span>Local processing · Your data stays on this device</span>
+            </footer>
           </div>
         ) : (
           <div className="heading work">
